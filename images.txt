@@ -5,9 +5,10 @@
 catthehacker/ubuntu:act-latest
 
 
-odoo:17
+# odoo:17
 # odoo:18
 # odoo:19
+odoo:20
 
 # postgres:17-3.5
 # pgvector/pgvector:pg17
