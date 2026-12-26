@@ -30,13 +30,15 @@ jobs:
       uses: easimon/maximize-build-space@master
       with:
 
-        root-reserve-mb: 2048
+        # GitHub's runner now uses the containerd image store (/var/lib/containerd),
+        # which is not covered by build-mount-path. Leave enough room on / for it.
+        root-reserve-mb: 8192
         swap-size-mb: 128
         remove-dotnet: 'true'
         remove-haskell: 'true'
-        # 如果空间还是不够用，可以把以下开启，清理出更多空间
-        # remove-android: 'true'
-        # remove-codeql: 'true'
+        remove-android: 'true'
+        remove-codeql: 'true'
+        remove-docker-images: 'true'
         build-mount-path: '/var/lib/docker/'
 
     - name: Restart docker
