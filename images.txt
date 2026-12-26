@@ -17,3 +17,11 @@ odoo:20
 
 # nginx:alpine
 # certbot/certbot
+
+# sfu.orado.cn deployment 2026-12-26
+node:24.24.0-slim
+caddy:2.11.9-alpine
+coturn/coturn:4.19.2-r0
+postgres:18
+pgvector/pgvector:pg17
+pgvector/pgvector:pg18
