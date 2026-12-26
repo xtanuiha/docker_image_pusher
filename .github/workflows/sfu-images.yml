@@ -1,0 +1,63 @@
+name: SFU deployment images
+
+# One-off mirror for the sfu.orado.cn deployment (2026-12-26).
+# Uses the default runner without the disk-maximizing action: that action
+# only moved /var/lib/docker, while this runner stores images in
+# /var/lib/containerd and ran out of space.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/sfu-images.yml
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Show disk before
+        run: df -hT
+
+      - name: Docker login Aliyun
+        env:
+          ALIYUN_REGISTRY: ${{ secrets.ALIYUN_REGISTRY }}
+          ALIYUN_REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}
+          ALIYUN_REGISTRY_PASSWORD: ${{ secrets.ALIYUN_REGISTRY_PASSWORD }}
+        run: |
+          echo "$ALIYUN_REGISTRY_PASSWORD" | docker login -u "$ALIYUN_REGISTRY_USER" --password-stdin "$ALIYUN_REGISTRY"
+
+      - name: Pull and push images one at a time
+        env:
+          ALIYUN_REGISTRY: ${{ secrets.ALIYUN_REGISTRY }}
+          ALIYUN_NAME_SPACE: ${{ secrets.ALIYUN_NAME_SPACE }}
+        run: |
+          set -u
+          target_base="${ALIYUN_REGISTRY}/${ALIYUN_NAME_SPACE}"
+          echo "Registry target: ${target_base}" >> "$GITHUB_STEP_SUMMARY"
+          echo "| source | target | result |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          while IFS='|' read -r src dst; do
+            [ -z "$src" ] && continue
+            echo "::notice::Mirroring ${src} -> ${target_base}/${dst}"
+            if docker pull "$src" && docker tag "$src" "${target_base}/${dst}" && docker push "${target_base}/${dst}"; then
+              echo "| ${src} | ${target_base}/${dst} | ok |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| ${src} | ${target_base}/${dst} | FAILED |" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            docker rmi "${target_base}/${dst}" "$src" >/dev/null 2>&1 || true
+            df -h / | tail -1
+          done <<'EOF'
+          odoo:20|odoo:20
+          postgres:18|postgres:18
+          pgvector/pgvector:pg17|pgvector:pg17
+          pgvector/pgvector:pg18|pgvector:pg18
+          node:24.24.0-slim|node:24.24.0-slim
+          caddy:2.11.9-alpine|caddy:2.11.9-alpine
+          coturn/coturn:4.19.2-r0|coturn:4.19.2-r0
+          EOF
+          exit "$failed"
